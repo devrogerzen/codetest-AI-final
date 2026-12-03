@@ -12,26 +12,52 @@ Entrega final de AI Engineering (Coderhouse): un sistema de IA de grado de produ
 - **Trazabilidad completa.** Cada nodo, llamada al LLM, búsqueda y herramienta queda como span en **Arize Phoenix**, con latencia, tokens y costo.
 - **Persistencia.** Los checkpoints de LangGraph viven en Redis (`AsyncRedisSaver`). Una conversación o una acción pausada sobreviven a un reinicio del servidor.
 
-Todo corre con **una sola instrucción** (`./run.sh` o `docker compose up -d --build`). Todo es asíncrono y está probado con **46 tests** que no necesitan ni Docker ni key. Las corridas reales se hicieron con el **plan gratis de Gemini**.
+Todo corre con **una sola instrucción** (`./run.sh` o `docker compose up -d --build`). Todo es asíncrono y está probado con **47 tests** que no necesitan ni Docker ni key. Las corridas reales se hicieron con el **plan gratis de Gemini**.
+
+---
+
+## Verificación de Criterios y Evidencias
+
+Cada criterio de la rúbrica con lo que hay en el repo, cómo verificarlo y su evidencia. Las evidencias de [`docs/evidencias/`](docs/evidencias/) salen de una corrida real con Gemini contra el sistema levantado (`python scripts/evidencias.py` las regenera) y las capturas de Phoenix están en [`screenshots/`](screenshots/).
+
+| Criterio (peso) | Qué hay en el repo | Cómo verificarlo | Evidencia |
+|---|---|---|---|
+| **Arquitectura y Coherencia del Sistema (30%)** | Un solo flujo con las capas de todo el curso: cliente LLM multi-proveedor con Factory (`app/config.py`), RAG híbrido (`app/rag/`), equipo de agentes con supervisor y validador (`app/agents/`, `app/graph.py`) y API con cola y workers (`app/main.py`, `app/worker.py`). El RAG es la herramienta del investigador y además responde directo en `/ask` | `POST /tasks` con un pedido de análisis y `GET /tasks/{id}`: el job trae el recorrido del grafo y el aporte de cada agente. `POST /ask` devuelve la respuesta con sus fuentes verificadas | [El supervisor delegando](docs/evidencias/04_supervisor.md) · [Qué recupera el RAG, con puntajes](docs/evidencias/03_rag_recuperacion.md) · [Diagramas](#arquitectura) · [Grafo](#el-grafo-de-agentes) |
+| **Robustez Técnica: Asincronía y Validación (25%)** | Python 3.12 y todo `async`: endpoints, workers, nodos, herramientas, búsqueda y checkpointer. Lo síncrono (Chroma, BM25) corre en hilos, nunca en el event loop, y el HTTP va por `httpx`. Pydantic en cada endpoint (entrada y salida), cada herramienta (`args_schema`) y cada salida del LLM (`with_structured_output`) | Mandar un cuerpo inválido a `/ask` o `/tasks` → **422** con el campo y el motivo. Mandar tres tareas juntas → la API responde en milisegundos y tres workers las procesan en paralelo | [API y validación: 200, 202, 404 y 422](docs/evidencias/01_api_y_validacion.md) · [Pedidos en paralelo](docs/evidencias/02_asincronia.md) · [Swagger con un 200](docs/evidencias/08_swagger_ask_200.png) |
+| **Persistencia y Observabilidad (20%)** | Checkpointer `AsyncRedisSaver` con `thread_id = conversacion_id`: las conversaciones y las acciones pausadas sobreviven a un reinicio. Arize Phoenix con OpenInference: cada nodo, llamada al LLM, búsqueda y herramienta es un span con latencia, tokens y costo, y cada conversación es una sesión | Una conversación de dos turnos con `docker compose restart api worker` en el medio, y `GET /conversations/{id}`. Las trazas en http://127.0.0.1:6006 | [Memoria y reinicio](docs/evidencias/05_memoria_y_reinicio.md) · [Trazas, costo y p95](docs/evidencias/06_observabilidad.md) · [Reinicio con una aprobación pendiente](resultados/prueba_reinicio.json) |
+| **Documentación y Despliegue (15%)** | Este README: arquitectura, grafo generado por LangGraph, RAG, API, pruebas, decisiones técnicas y limitaciones. `docker-compose.yml` con 6 servicios y `run.sh` | `./run.sh` levanta todo con una sola instrucción y espera a que `/health` responda | [Cómo levantarlo](#cómo-levantarlo) · [Entorno, despliegue y tests](docs/evidencias/07_entorno_y_tests.md) · [`docker-compose.yml`](docker-compose.yml) · [`run.sh`](run.sh) |
+| **Configuración de Entorno y Estándares de Código (10%)** | Python 3.12 (`requires-python = ">=3.12"`, imagen `python:3.12-slim`), `pyproject.toml` con rangos y `requirements.txt` con las versiones probadas, `.env.example` con todas las variables, ningún modelo ni índice escrito en el código y ningún secreto en el historial | `./run.sh test` (47 tests sin Docker ni key) e instalar con `pip install -r requirements.txt` en un entorno limpio | [Entorno, despliegue y tests](docs/evidencias/07_entorno_y_tests.md) · [`.env.example`](.env.example) · [`pyproject.toml`](pyproject.toml) |
+
+**Verificación rápida:**
+
+```bash
+git clone https://github.com/devrogerzen/codetest-AI-final.git && cd codetest-AI-final
+cp .env.example .env              # completá GOOGLE_API_KEY, o poné SIN_API=1 para probar sin key
+./run.sh                          # levanta los 6 servicios y muestra /health
+curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json' \
+  -d '{"pregunta": "¿Qué flag hay que activar si falla el proveedor de pagos?"}'
+python scripts/evidencias.py      # regenera docs/evidencias/ contra el sistema levantado
+```
 
 ---
 
 ## Índice
 
-1. [La consigna, punto por punto](#la-consigna-punto-por-punto)
-2. [Arquitectura](#arquitectura)
-3. [El grafo de agentes](#el-grafo-de-agentes)
-4. [El RAG](#el-rag)
-5. [Conversaciones y persistencia](#conversaciones-y-persistencia)
-6. [Aprobación humana](#aprobación-humana)
-7. [Observabilidad, costo y latencia](#observabilidad-costo-y-latencia)
-8. [Cómo levantarlo](#cómo-levantarlo)
-9. [La API](#la-api)
-10. [Pruebas](#pruebas)
-11. [Configuración](#configuración)
-12. [Estructura del repositorio](#estructura-del-repositorio)
-13. [Decisiones técnicas](#decisiones-técnicas)
-14. [Limitaciones y próximos pasos](#limitaciones-y-próximos-pasos)
+1. [Verificación de Criterios y Evidencias](#verificación-de-criterios-y-evidencias)
+2. [La consigna, punto por punto](#la-consigna-punto-por-punto)
+3. [Arquitectura](#arquitectura)
+4. [El grafo de agentes](#el-grafo-de-agentes)
+5. [El RAG](#el-rag)
+6. [Conversaciones y persistencia](#conversaciones-y-persistencia)
+7. [Aprobación humana](#aprobación-humana)
+8. [Observabilidad, costo y latencia](#observabilidad-costo-y-latencia)
+9. [Cómo levantarlo](#cómo-levantarlo)
+10. [La API](#la-api)
+11. [Pruebas](#pruebas)
+12. [Configuración](#configuración)
+13. [Estructura del repositorio](#estructura-del-repositorio)
+14. [Decisiones técnicas](#decisiones-técnicas)
+15. [Limitaciones y próximos pasos](#limitaciones-y-próximos-pasos)
 
 ---
 
@@ -201,7 +227,7 @@ flowchart LR
 
 - **Fragmentación.** Cada sección (`##`) es un documento con un `documento_id` estable (por ejemplo `guia_incidentes.md#runbook-errores-5xx-en-pagos`). Se corta por tokens con `RecursiveCharacterTextSplitter.from_tiktoken_encoder`. Cada fragmento empieza con `Título > Sección`: así un fragmento suelto no pierde de qué habla.
 - **Ingesta incremental e idempotente.** El ID de cada fragmento es el hash de documento, posición y texto. La ingesta sube solo lo nuevo y borra lo obsoleto. La segunda corrida no gasta ningún embedding. Hay un guarda: si la colección se indexó con otro modelo de embeddings, se niega a abrirla.
-- **Búsqueda híbrida.** BM25 encuentra términos exactos (`pagos_modo_cola`, "429", `colibri-ops redis failover`). Los vectores encuentran paráfrasis ("contraseña" → "secretos filtrados"). `EnsembleRetriever` las fusiona con Reciprocal Rank Fusion, y `id_key="chunk_id"` cuenta una sola vez un fragmento que encontraron los dos.
+- **Búsqueda híbrida.** BM25 encuentra términos exactos (`pagos_modo_cola`, "429", `colibri-ops redis failover`). Los vectores encuentran paráfrasis ("contraseña" → "secretos filtrados"). `EnsembleRetriever` las fusiona con Reciprocal Rank Fusion, y `id_key="chunk_id"` cuenta una sola vez un fragmento que encontraron los dos. BM25 no devuelve fragmentos con puntaje 0 (`BM25SinCeros`): si la consulta no comparte ninguna palabra con la base, como en una paráfrasis, deja el orden a los vectores en vez de meter 8 fragmentos al azar que RRF premiaría igual. Se ve en [la evidencia del buscador](docs/evidencias/03_rag_recuperacion.md).
 - **Metadatos.** Categoría, etiquetas, fecha, sección y tipo. El investigador puede filtrar por categoría (`postmortems`, `operaciones`, `seguridad`...): en Chroma el filtro se aplica dentro de la búsqueda.
 - **Tres defensas contra la alucinación** (`app/rag/respuestas.py`):
   1. un prompt "filtro de veracidad" que obliga a responder solo con el contexto o decir *"No lo sé."*;
@@ -390,7 +416,7 @@ api.post(f"/tasks/{job['job_id']}/approve", json={"aprobado": True, "revisor": "
 
 ## Pruebas
 
-### Suite automatizada: `pytest` (46 tests, sin Docker ni key)
+### Suite automatizada: `pytest` (47 tests, sin Docker ni key)
 
 ```bash
 pip install -r requirements-dev.txt
@@ -401,7 +427,7 @@ Todo corre en memoria: Redis falso (fakeredis), ChromaDB efímero con la base de
 
 | Archivo | Qué prueba |
 |---|---|
-| `tests/test_rag.py` (13) | IDs deterministas y metadatos, chunking por tokens, ingesta incremental (la segunda no sube nada; un cambio sube 1 y borra 1), guarda de embeddings incompatibles, término técnico exacto, filtro por categoría, los tres modos, métricas del golden set, defensas contra fuentes inventadas, "No lo sé" |
+| `tests/test_rag.py` (14) | IDs deterministas y metadatos, chunking por tokens, ingesta incremental (la segunda no sube nada; un cambio sube 1 y borra 1), guarda de embeddings incompatibles, término técnico exacto, una paráfrasis sin palabras en común (BM25 no mete candidatos con puntaje 0), filtro por categoría, los tres modos, métricas del golden set, defensas contra fuentes inventadas, "No lo sé" |
 | `tests/test_api.py` (7) | `/health`, 202 inmediato con el job ya guardado, validaciones 422/404, `/ask` con fuentes, `/ask/stream` en SSE, API key, OpenAPI |
 | `tests/test_orquestador.py` (13) | Serialización de checkpoints, análisis completo con RAG y recorrido esperado, aprobación (se ejecuta una vez), rechazo, aprobación automática, acción rechazada que no se repite, mínimo privilegio (un pedido que solo pregunta no ejecuta nada), 5 pedidos concurrentes, falla del LLM → FAILED, workers que siguen, reinicio con un job pausado |
 | `tests/test_conversacion.py` (6) | Dos turnos que comparten memoria (con referencias `conversacion#turno-N`), un dato de la acción que se verifica antes de cotizarla, un pedido a la vez por conversación (409), conversación tomada mientras espera aprobación, memoria después de un reinicio, 404 |
@@ -491,11 +517,12 @@ data/
   golden_set.json      15 preguntas para evaluar el buscador
   resenas.json         Reseñas de clientes
   segmentos.json       Segmentos de clientes para las acciones
-tests/                 46 tests (pytest)
-scripts/               pruebas_sistema, prueba_reinicio, evaluar_rag, diagrama_grafo
+tests/                 47 tests (pytest)
+scripts/               pruebas_sistema, prueba_reinicio, evaluar_rag, evidencias, metricas_phoenix, diagrama_grafo
 notebooks/demo.ipynb   Demo ejecutada
 resultados/            Salidas de las pruebas y la evaluación (JSON)
 screenshots/           Capturas de Phoenix
+docs/evidencias/       Una evidencia por criterio de la rúbrica (salidas reales de la API, del RAG y del grafo)
 docs/grafo.mmd         Diagrama del grafo generado por LangGraph
 docker-compose.yml · Dockerfile · run.sh · pyproject.toml · requirements*.txt · .env.example
 ```
