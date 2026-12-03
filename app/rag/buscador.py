@@ -12,6 +12,7 @@ import logging
 from langchain_chroma import Chroma
 from langchain_classic.retrievers import EnsembleRetriever
 from langchain_community.retrievers import BM25Retriever
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.retrievers import BaseRetriever
@@ -27,6 +28,21 @@ MODOS = ("hibrido", "vectorial", "bm25")
 
 class BaseVacia(RuntimeError):
     pass
+
+
+class BM25SinCeros(BM25Retriever):
+    """BM25 que no devuelve fragmentos sin ninguna palabra en común con la consulta.
+
+    Con puntaje 0, BM25Retriever devuelve igual sus k candidatos, en un orden arbitrario, y RRF los premia
+    como si fueran coincidencias. En una paráfrasis ("subí una contraseña a GitHub", sin palabras de la base)
+    eso metía preguntas frecuentes que no tenían nada que ver por encima del fragmento que encontraban los
+    vectores. Sin candidatos de BM25, la fusión queda en manos de la búsqueda vectorial.
+    """
+
+    def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
+        puntajes = self.vectorizer.get_scores(self.preprocess_func(query))
+        mejores = sorted(range(len(self.docs)), key=lambda i: puntajes[i], reverse=True)[: self.k]
+        return [self.docs[i] for i in mejores if puntajes[i] > 0]
 
 
 class BuscadorHibrido:
@@ -53,7 +69,7 @@ class BuscadorHibrido:
             docs = [f for f in self.fragmentos if categoria is None or f.metadata["categoria"] == categoria]
             if not docs:
                 raise ValueError(f"No hay documentos con la categoría {categoria!r} (hay: {', '.join(self.categorias)})")
-            self._bm25[categoria] = BM25Retriever.from_documents(docs, k=self.CANDIDATOS, preprocess_func=tokenizar)
+            self._bm25[categoria] = BM25SinCeros.from_documents(docs, k=self.CANDIDATOS, preprocess_func=tokenizar)
         return self._bm25[categoria]
 
     def _retriever_vectorial(self, categoria: str | None) -> BaseRetriever:

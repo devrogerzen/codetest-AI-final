@@ -1,9 +1,9 @@
 {
-  "fecha": "2026-11-23T22:28:10",
+  "fecha": "2026-12-03T14:25:43",
   "embeddings": "google/gemini-embedding-001",
   "k": 4,
   "preguntas": 15,
-  "duracion_s": 63.5,
+  "duracion_s": 62.2,
   "resultados": [
     {
       "chunk_tokens": 400,
@@ -180,8 +180,8 @@
       "recuperados": [
         "seguridad.md#gestion-de-secretos",
         "seguridad.md#acceso-a-produccion",
-        "faq.json#faq-07",
-        "faq.json#faq-08"
+        "guia_incidentes.md#guardia-on-call",
+        "faq.json#faq-07"
       ],
       "recall": 1.0,
       "precision": 0.25,
@@ -229,7 +229,7 @@
         "faq.json#faq-05",
         "arquitectura.md#vision-general",
         "postmortem_pagos_2026-10.md#impacto-en-clientes",
-        "faq.json#faq-08"
+        "arquitectura.md#flujo-de-una-compra"
       ],
       "recall": 0.5,
       "precision": 0.25,

@@ -26,7 +26,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import APIKeyHeader
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import (API_KEY, PHOENIX_ENDPOINT, PROYECTO_TRAZAS, SIN_API, TRAZAS_ACTIVAS, WORKERS,
                         nombre_coleccion, proveedor_embeddings, resumir_error)
@@ -44,6 +44,10 @@ esperan la aprobación de una persona y cada ejecución queda trazada en Arize P
 
 
 class NuevaTarea(BaseModel):
+    # Sin este ejemplo, Swagger propone conversacion_id="string" (6 caracteres) y el "Try it out" da 422
+    model_config = ConfigDict(json_schema_extra={"examples": [
+        {"pedido": "¿Cómo impactó el incidente de pagos de octubre en la opinión de los clientes?"}]})
+
     pedido: str = Field(min_length=10, max_length=2000,
                         examples=["¿Cómo impactó el incidente de pagos de octubre en la opinión de los clientes?"])
     conversacion_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$",

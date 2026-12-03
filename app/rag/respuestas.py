@@ -22,7 +22,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda, RunnableParallel, RunnablePassthrough
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.rag.buscador import BuscadorHibrido
 
@@ -62,6 +62,10 @@ class Fuente(BaseModel):
 
 
 class Pregunta(BaseModel):
+    # Ejemplo completo y válido: sin él, Swagger arma uno con categoria="string" y el "Try it out" da 422
+    model_config = ConfigDict(json_schema_extra={"examples": [
+        {"pregunta": "¿Qué flag hay que activar si falla el proveedor de pagos?", "k": 4}]})
+
     pregunta: str = Field(min_length=5, max_length=500, examples=["¿Qué flag hay que activar si falla el proveedor de pagos?"])
     categoria: str | None = Field(default=None, description="Opcional: filtra por categoría (operaciones, seguridad...)")
     k: int = Field(default=4, ge=1, le=8, description="Fragmentos a recuperar")

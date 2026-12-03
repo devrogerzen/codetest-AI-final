@@ -72,6 +72,16 @@ async def test_filtro_por_categoria(buscador):
         await buscador.buscar("cualquier cosa", categoria="no-existe", modo="bm25")
 
 
+async def test_bm25_no_mete_fragmentos_sin_palabras_en_comun(buscador):
+    # Una paráfrasis sin ninguna palabra de la base: BM25 no aporta candidatos y el orden lo deciden los vectores.
+    # Antes, BM25 devolvía igual sus 8 candidatos con puntaje 0 y RRF los mezclaba con los resultados buenos.
+    consulta = "subí sin querer mi clave a github"
+    assert await buscador.buscar(consulta, modo="bm25") == []
+    hibrido = await buscador.buscar(consulta, k=4)
+    vectorial = await buscador.buscar(consulta, k=4, modo="vectorial")
+    assert [d.metadata["chunk_id"] for d in hibrido] == [d.metadata["chunk_id"] for d in vectorial]
+
+
 @pytest.mark.parametrize("modo", ["bm25", "vectorial", "hibrido"])
 async def test_los_tres_modos_devuelven_k(buscador, modo):
     docs = await buscador.buscar("despliegue canary", k=3, modo=modo)

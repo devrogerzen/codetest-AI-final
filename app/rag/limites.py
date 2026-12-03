@@ -3,6 +3,10 @@
 El plan gratis de Gemini cuenta cada texto como una llamada (100 por minuto). Una ingesta o una evaluación
 que manda 150 textos de golpe choca contra el 429. Este envoltorio espera lo justo antes de pasarse, igual
 que el InMemoryRateLimiter que usan los LLM (ver config.limitador).
+
+Es síncrono a propósito, como el cliente de embeddings que envuelve: desde código async, LangChain lo llama con
+`aembed_query` / `aembed_documents`, que lo corren en un hilo (run_in_executor). Por eso el `time.sleep` de la
+espera nunca bloquea el event loop.
 """
 import re
 import threading
