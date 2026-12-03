@@ -39,6 +39,8 @@ curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json' \
 python scripts/evidencias.py      # regenera docs/evidencias/ contra el sistema levantado
 ```
 
+En Windows con Git Bash, `curl -d` puede romper los acentos del cuerpo y la API responde `There was an error parsing the body`: en ese caso conviene probar desde http://127.0.0.1:8000/docs o mandar el JSON por stdin (`printf '%s' '{...}' | curl ... --data-binary @-`).
+
 ---
 
 ## Índice

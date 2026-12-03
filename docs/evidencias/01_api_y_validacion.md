@@ -6,6 +6,8 @@ Generado con `python scripts/evidencias.py` el 03/12/2026 14:26, contra el siste
 
 Cada endpoint tiene un modelo Pydantic de entrada y de salida. Un cuerpo inválido no llega al código: FastAPI responde **422** con el campo y el motivo. La documentación interactiva está en http://127.0.0.1:8000/docs ([captura](08_swagger_ask_200.png)).
 
+Cada caso muestra el `curl` equivalente (el script usa `httpx`). En Windows con Git Bash, `curl -d` puede romper los acentos del cuerpo y la API responde `There was an error parsing the body`: en ese caso conviene probar desde http://127.0.0.1:8000/docs o mandar el JSON por stdin (`printf '%s' '{...}' | curl ... --data-binary @-`).
+
 ## Salud del sistema → HTTP 200
 
 ```bash

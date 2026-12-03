@@ -123,7 +123,11 @@ async def api_y_validacion(cliente: httpx.AsyncClient, salud: dict) -> str:
     md = encabezado("API y validación con Pydantic", "Robustez Técnica: Asincronía y Validación (25%)", salud)
     md += ("Cada endpoint tiene un modelo Pydantic de entrada y de salida. Un cuerpo inválido no llega al código: "
            "FastAPI responde **422** con el campo y el motivo. La documentación interactiva está en "
-           "http://127.0.0.1:8000/docs ([captura](08_swagger_ask_200.png)).\n\n")
+           "http://127.0.0.1:8000/docs ([captura](08_swagger_ask_200.png)).\n\n"
+           "Cada caso muestra el `curl` equivalente (el script usa `httpx`). En Windows con Git Bash, `curl -d` puede "
+           "romper los acentos del cuerpo y la API responde `There was an error parsing the body`: en ese caso conviene "
+           "probar desde http://127.0.0.1:8000/docs o mandar el JSON por stdin "
+           "(`printf '%s' '{...}' | curl ... --data-binary @-`).\n\n")
     for titulo, metodo, ruta, cuerpo in casos:
         codigo, ms, respuesta = await llamar(cliente, metodo, ruta, cuerpo)
         md += f"## {titulo} → HTTP {codigo}\n\n{curl(metodo, ruta, cuerpo)}\n\nRespuesta en {ms:.0f} ms:\n\n{bloque(respuesta)}\n\n"
